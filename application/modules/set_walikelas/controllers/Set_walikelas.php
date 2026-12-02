@@ -20,18 +20,25 @@ class Set_walikelas extends CI_Controller {
         $length = $this->input->post('length');
         $draw = $this->input->post('draw');
         $search = $this->input->post('search');
+        $search_val = $this->db->escape_like_str($search['value'] ?? '');
 
         $d_total_row = $this->db->query("SELECT id FROM t_walikelas a
                                         WHERE a.tasm = '".$this->d['tasm']."'
                                         ORDER BY id ASC")->num_rows();
     
-        $q_datanya = $this->db->query("SELECT a.id, b.nama nmguru, c.nama nmkelas
+        $q_datanya = $this->db->query("SELECT a.id, b.nama nmguru, c.nama nmkelas,
+                                    (SELECT ma.username FROM m_admin ma
+                                     WHERE ma.level = 'guru' AND ma.konid = b.id
+                                     ORDER BY ma.id ASC LIMIT 1) AS username
                                     FROM t_walikelas a
                                     INNER JOIN m_guru b ON a.id_guru = b.id
                                     INNER JOIN m_kelas c ON a.id_kelas = c.id
                                     WHERE (a.tasm = '".$this->d['tasm']."') AND (
-                                    b.nama LIKE '%".$search['value']."%'
-                                    OR c.nama LIKE '%".$search['value']."%')
+                                    b.nama LIKE '%".$search_val."%'
+                                    OR c.nama LIKE '%".$search_val."%'
+                                    OR EXISTS (SELECT 1 FROM m_admin ma
+                                               WHERE ma.level = 'guru' AND ma.konid = b.id
+                                               AND ma.username LIKE '%".$search_val."%'))
                                     ORDER BY a.id ASC
                                     LIMIT ".$start.", ".$length."")->result_array();
         $data = array();
@@ -42,8 +49,9 @@ class Set_walikelas extends CI_Controller {
             $data_ok[0] = $no++;
             $data_ok[1] = $d['nmkelas'];
             $data_ok[2] = $d['nmguru'];
+            $data_ok[3] = $d['username'] ?? '';
 
-            $data_ok[3] = '<a href="#" onclick="return edit(\''.$d['id'].'\');" class="btn btn-xs btn-success"><i class="fa fa-edit"></i> Edit</a> 
+            $data_ok[4] = '<a href="#" onclick="return edit(\''.$d['id'].'\');" class="btn btn-xs btn-success"><i class="fa fa-edit"></i> Edit</a>
                 <a href="#" onclick="return hapus(\''.$d['id'].'\');" class="btn btn-xs btn-danger"><i class="fa fa-remove"></i> Hapus</a> ';
 
             $data[] = $data_ok;

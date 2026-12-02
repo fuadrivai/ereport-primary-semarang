@@ -12,7 +12,7 @@
 </head>
 <body>
 	<?php echo $html; ?>
-	
+
 	<p align="right" style="font-size: 10pt; font-style: italic;">Rendered in {elapsed_time}</p>
 </body>
 </html>
