@@ -169,6 +169,7 @@ function generate_menu($level, $is_wali = false)
 					<li><a href="' . base_url() . 'pengumuman"><i class="pe-7s-bell"></i><p>Announcements</p></a></li>
 					<li><a href="' . base_url() . 'school_eyes"><i class="pe-7s-video"></i><p>School Eyes</p></a></li>
 					<li><a href="' . base_url() . 'daily_updates"><i class="fa fa-calendar-check-o"></i><p>Daily Updates</p></a></li>
+					<li><a href="' . base_url() . 'stakeholder_survey"><i class="pe-7s-note2"></i><p>Stakeholder Survey</p></a></li>
 					<li><a href="' . base_url() . 'home/ubah_password"><i class="pe-7s-unlock"></i><p>Change Password</p></a></li>
 					';
 	} else if ($level == "guru") {
