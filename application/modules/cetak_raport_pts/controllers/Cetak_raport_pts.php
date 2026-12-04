@@ -21,6 +21,50 @@ class Cetak_raport_pts extends CI_Controller
         $this->d['semester'] = substr($get_tasm['tahun'], 4, 1);
 
         $this->d['wk'] = $this->session->userdata('app_rapot_walikelas');
+        $this->load->model('stakeholder_survey/Stakeholder_survey_model', 'stakeholder_survey');
+    }
+
+    private function enforce_stakeholder_survey($student_id, $tahun_code)
+    {
+        if ($this->session->userdata($this->sespre . 'level') !== 'siswa') {
+            return;
+        }
+
+        $account_id = (int) $this->session->userdata($this->sespre . 'id');
+        $account = $account_id > 0
+            ? $this->db->where('id', $account_id)->where('level', 'siswa')->where('aktif', 'Y')->get('m_admin')->row_array()
+            : null;
+        if (
+            $this->session->userdata($this->sespre . 'valid') !== true
+            || (int) $this->session->userdata($this->sespre . 'konid') !== (int) $student_id
+            || !$account
+            || (int) $account['konid'] !== (int) $student_id
+            || $account['username'] !== $this->session->userdata($this->sespre . 'user')
+        ) {
+            show_error('You do not have access to this student report.', 403);
+            return;
+        }
+
+        $tahun = $this->db->where('tahun', (string) $tahun_code)->get('tahun')->row_array();
+        if (!$tahun) {
+            return;
+        }
+        $survey = $this->stakeholder_survey->get_survey((int) $tahun['id'], 'MIDTERM');
+        if (!$survey || !$this->stakeholder_survey->is_open($survey)) {
+            return;
+        }
+
+        $class_id = $this->stakeholder_survey->get_student_class_id((int) $student_id, $tahun['tahun']);
+        if (
+            $this->stakeholder_survey->is_completed((int) $survey['id'], (int) $student_id)
+            && !$this->stakeholder_survey->has_unanswered_questions((int) $survey['id'], (int) $student_id, $class_id)
+        ) {
+            return;
+        }
+
+        $this->session->set_userdata('stakeholder_survey_redirect', current_url());
+        redirect('stakeholder_survey/form/' . (int) $survey['id'] . '/MIDTERM/' . (int) $student_id);
+        exit;
     }
 
     public function sampul1($id_siswa)
@@ -74,6 +118,7 @@ class Cetak_raport_pts extends CI_Controller
 
     public function cetak($id_siswa, $tasm)
     {
+        $this->enforce_stakeholder_survey($id_siswa, $tasm);
         ob_start();
         $d = array();
 
@@ -1113,6 +1158,7 @@ class Cetak_raport_pts extends CI_Controller
 
     public function cetak_sd($id_siswa, $tasm)
     {
+        $this->enforce_stakeholder_survey($id_siswa, $tasm);
         ob_start();
         ini_set('display_errors', 0);
         $d = array();
@@ -2033,6 +2079,7 @@ class Cetak_raport_pts extends CI_Controller
 
     public function cetak_ikm($id_siswa, $tasm)
     {
+        $this->enforce_stakeholder_survey($id_siswa, $tasm);
         ob_start();
         $d = array();
 
@@ -4059,6 +4106,7 @@ ORDER BY a.id ASC")->result_array();
 
     function mhis($id_siswa, $tasm)
     {
+        $this->enforce_stakeholder_survey($id_siswa, $tasm);
         ob_start();
         $tahun = substr($tasm, 0, 4);
         $semester = substr($tasm, -1);
