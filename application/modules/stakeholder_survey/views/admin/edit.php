@@ -342,12 +342,12 @@
               <small class="help-block">When the question is Required, every subquestion needs a rating from 1 to 4.</small>
             </div>
           </div>
-          <div class="form-group" id="matrix_comment_prompt">
+          <div class="form-group" id="comment_prompt_field">
             <label class="col-sm-3">Comment prompt</label>
             <div class="col-sm-9">
               <textarea name="comment_prompt" id="comment_prompt" class="form-control" placeholder="Comment question in English"></textarea>
               <textarea name="comment_prompt_indonesian" id="comment_prompt_indonesian" class="form-control" style="margin-top:6px;" placeholder="Pertanyaan komentar dalam Bahasa Indonesia"></textarea>
-              <small class="help-block">The comment is optional for respondents.</small>
+              <small class="help-block">For Radio questions, enter a prompt to add an optional reason field. Comments are optional.</small>
             </div>
           </div>
           <div class="form-group"><label class="col-sm-3">Target Classes</label>
@@ -513,14 +513,14 @@
     $('#rating_labels').toggle(type === 'RATING' || isRatingMatrix);
     $('#rating_scale_field').toggle(type === 'RATING');
     $('#matrix_items').toggle(isRatingMatrix);
-    $('#essay_limit').toggle(type === 'ESSAY' || isRatingMatrix);
-    $('#essay_limit_label').text(isRatingMatrix ? 'Max Comment Characters' : 'Max Characters');
+    $('#essay_limit').toggle(type === 'ESSAY' || isRatingMatrix || type === 'RADIO');
+    $('#essay_limit_label').text(type === 'ESSAY' ? 'Max Characters' : 'Max Comment Characters');
     $('#checkbox_limits').toggle(type === 'CHECKBOX');
     $('#checkbox_ranked').toggle(type === 'CHECKBOX');
     if (type !== 'CHECKBOX') {
       $('#is_ranked').prop('checked', false);
     }
-    $('#matrix_comment_prompt').toggle(isRatingMatrix);
+    $('#comment_prompt_field').toggle(isRatingMatrix || type === 'RADIO');
   }
 
   function updateRatingLabelFields(labels, labelsIndonesian) {

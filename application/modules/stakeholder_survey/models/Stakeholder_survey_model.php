@@ -123,6 +123,28 @@ class Stakeholder_survey_model extends CI_Model
         return $old_answers;
     }
 
+    public function get_old_comments($survey_id, $student_id)
+    {
+        $response = $this->db
+            ->where('survey_id', (int) $survey_id)
+            ->where('student_id', (int) $student_id)
+            ->get('stakeholder_survey_responses')
+            ->row_array();
+        if (!$response) {
+            return array();
+        }
+
+        $comments = $this->db
+            ->where('response_id', (int) $response['id'])
+            ->get('stakeholder_survey_comments')
+            ->result_array();
+        $old_comments = array();
+        foreach ($comments as $comment) {
+            $old_comments[(int) $comment['question_id']] = $comment['comment'];
+        }
+        return $old_comments;
+    }
+
     public function has_unanswered_questions($survey_id, $student_id, $class_id)
     {
         $questions = $this->get_applicable_questions($survey_id, $class_id);
@@ -182,7 +204,7 @@ class Stakeholder_survey_model extends CI_Model
         return $answers;
     }
 
-    private function build_response_snapshot($survey, $questions, $answers, $matrix_answers, $context)
+    private function build_response_snapshot($survey, $questions, $answers, $matrix_answers, $comments, $context)
     {
         $snapshot = array(
             'version' => 1,
@@ -294,6 +316,14 @@ class Stakeholder_survey_model extends CI_Model
                     'label_indonesian' => '',
                     'value' => !empty($selected_labels) ? implode(', ', $selected_labels) : 'Not answered'
                 );
+                $comment = isset($comments[$question_id]) ? (string) $comments[$question_id] : '';
+                if ($question['question_type'] === 'RADIO' && $comment !== '') {
+                    $display_answers[] = array(
+                        'label' => $question['comment_prompt'],
+                        'label_indonesian' => $question['comment_prompt_indonesian'],
+                        'value' => $comment
+                    );
+                }
             } else {
                 $display_answers[] = array(
                     'label' => 'Answer',
@@ -401,7 +431,7 @@ class Stakeholder_survey_model extends CI_Model
         );
     }
 
-    public function save_submission($survey_id, $parent_id, $student_id, $answers, $matrix_answers = array(), $dry_run = false)
+    public function save_submission($survey_id, $parent_id, $student_id, $answers, $matrix_answers = array(), $comments = array(), $dry_run = false)
     {
         $survey = $this->db
             ->where('id', (int) $survey_id)
@@ -439,7 +469,7 @@ class Stakeholder_survey_model extends CI_Model
         foreach ($questions as $question) {
             $valid_question_ids[(int) $question['id']] = true;
         }
-        foreach (array($answers, $matrix_answers) as $posted_answers) {
+        foreach (array($answers, $matrix_answers, $comments) as $posted_answers) {
             foreach (array_keys($posted_answers) as $posted_question_id) {
                 if (!ctype_digit((string) $posted_question_id) || !isset($valid_question_ids[(int) $posted_question_id])) {
                     return array('ok' => false, 'error' => 'The submitted form contains an unknown or unavailable question.');
@@ -450,6 +480,7 @@ class Stakeholder_survey_model extends CI_Model
         $errors = array();
         $clean_answers = array();
         $clean_matrix_answers = array();
+        $clean_comments = array();
 
         foreach ($questions as $question) {
             $question_id = (int) $question['id'];
@@ -536,6 +567,26 @@ class Stakeholder_survey_model extends CI_Model
             }
             $value = trim((string) $raw_value);
 
+            if ($question['question_type'] === 'RADIO' && !empty($question['comment_prompt'])) {
+                $raw_comment = isset($comments[$question_id]) ? $comments[$question_id] : '';
+                if (!is_scalar($raw_comment)) {
+                    $errors[] = 'Invalid reason value.';
+                    continue;
+                }
+                $comment = trim((string) $raw_comment);
+                if (!empty($question['max_length']) && $this->text_length($comment) > (int) $question['max_length']) {
+                    $errors[] = 'Reason exceeds the character limit.';
+                    continue;
+                }
+                if ($comment !== '' && $value === '') {
+                    $errors[] = 'Please select a radio option before entering a reason.';
+                    continue;
+                }
+                if ($comment !== '') {
+                    $clean_comments[$question_id] = $comment;
+                }
+            }
+
             if ($question['is_required'] === 'Y' && $value === '') {
                 $errors[] = 'Required questions have not been answered.';
                 continue;
@@ -585,6 +636,7 @@ class Stakeholder_survey_model extends CI_Model
             $questions,
             $clean_answers,
             $clean_matrix_answers,
+            $clean_comments,
             array(
                 'academic_year' => (string) $tahun['tahun'],
                 'tahun_id' => (int) $tahun['id'],
@@ -632,6 +684,7 @@ class Stakeholder_survey_model extends CI_Model
                     'updated_at' => $now
                 ));
             $this->db->where('response_id', $response_id)->delete('stakeholder_survey_answers');
+            $this->db->where('response_id', $response_id)->delete('stakeholder_survey_comments');
             $this->db->where('response_id', $response_id)->delete('stakeholder_survey_matrix_answers');
         } else {
             $this->db->insert('stakeholder_survey_responses', array(
@@ -656,6 +709,15 @@ class Stakeholder_survey_model extends CI_Model
                 'response_id' => $response_id,
                 'question_id' => (int) $question_id,
                 'answer' => $answer,
+                'created_at' => $now
+            ));
+        }
+
+        foreach ($clean_comments as $question_id => $comment) {
+            $this->db->insert('stakeholder_survey_comments', array(
+                'response_id' => $response_id,
+                'question_id' => (int) $question_id,
+                'comment' => $comment,
                 'created_at' => $now
             ));
         }
