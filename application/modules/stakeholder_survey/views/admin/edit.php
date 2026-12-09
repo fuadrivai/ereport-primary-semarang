@@ -456,8 +456,12 @@
     }
   }
 
-  function createMatrixItemRow(english, indonesian) {
+  function createMatrixItemRow(english, indonesian, itemId) {
     var row = $('<div class="survey-option-row">');
+   row.append($('<input>', {
+     type: 'hidden',
+     name: 'matrix_item_id[]'
+   }).val(itemId || ''));
     row.append($('<input>', {
       name: 'matrix_item_label[]',
       class: 'form-control',
@@ -592,7 +596,7 @@
     $('#matrix_item_rows').empty();
     if (question.question_type === 'RATING_MATRIX') {
       $.each(question.items || [], function (_, item) {
-        $('#matrix_item_rows').append(createMatrixItemRow(item.item_label, item.item_label_indonesian || ''));
+        $('#matrix_item_rows').append(createMatrixItemRow(item.item_label, item.item_label_indonesian || '', item.id));
       });
     }
     if (!$('#matrix_item_rows').children().length) {

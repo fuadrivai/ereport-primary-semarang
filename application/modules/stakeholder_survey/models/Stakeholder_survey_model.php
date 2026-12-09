@@ -82,6 +82,7 @@ class Stakeholder_survey_model extends CI_Model
             $question['items'] = $question['question_type'] === 'RATING_MATRIX'
                 ? $this->db
                     ->where('question_id', (int) $question['id'])
+                    ->where('is_active', 'Y')
                     ->order_by('sort_order', 'ASC')
                     ->order_by('id', 'ASC')
                     ->get('stakeholder_survey_question_items')
@@ -685,7 +686,20 @@ class Stakeholder_survey_model extends CI_Model
                 ));
             $this->db->where('response_id', $response_id)->delete('stakeholder_survey_answers');
             $this->db->where('response_id', $response_id)->delete('stakeholder_survey_comments');
-            $this->db->where('response_id', $response_id)->delete('stakeholder_survey_matrix_answers');
+            $active_matrix_item_ids = array();
+            foreach ($questions as $question) {
+                if ($question['question_type'] === 'RATING_MATRIX') {
+                    foreach ($question['items'] as $item) {
+                        $active_matrix_item_ids[] = (int) $item['id'];
+                    }
+                }
+            }
+            if (!empty($active_matrix_item_ids)) {
+                $this->db
+                    ->where('response_id', $response_id)
+                    ->where_in('question_item_id', $active_matrix_item_ids)
+                    ->delete('stakeholder_survey_matrix_answers');
+            }
         } else {
             $this->db->insert('stakeholder_survey_responses', array(
                 'survey_id' => (int) $survey_id,

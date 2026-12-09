@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS stakeholder_survey_question_items (
   item_label VARCHAR(255) NOT NULL,
   item_label_indonesian VARCHAR(255) NULL,
   sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  is_active ENUM('Y','N') NOT NULL DEFAULT 'Y',
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL,
   PRIMARY KEY (id),
