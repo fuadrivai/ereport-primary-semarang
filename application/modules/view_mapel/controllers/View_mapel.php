@@ -18,17 +18,18 @@ class View_mapel extends CI_Controller
     }
     public function index()
     {
-        $this->d['list_mapelkelas'] = $this->db->query("SELECT 
+        $this->d['list_mapelkelas'] = $this->db->query("SELECT
                                                 a.id, b.kd_singkat nmmapel, b.kelompok kelompok, b.nama namamapel, a.id_mapel, a.id_kelas, c.nama nmkelas, c.tingkat, b.is_sikap
                                                 FROM t_guru_mapel a
                                                 INNER JOIN m_mapel b ON a.id_mapel = b.id
-                                                INNER JOIN m_kelas c ON a.id_kelas = c.id 
+                                                INNER JOIN m_kelas c ON a.id_kelas = c.id
                                                 WHERE a.id_guru = '" . $this->d['admkonid'] . "'
                                                 AND a.tasm = '" . $this->d['tasm'] . "'")->result_array();
 
         foreach ($this->d['list_mapelkelas'] as &$s) {
             $jenis_rapor = getJenisRaport($this->d['tasm_id'], $s['tingkat']);
             $s['isK13'] = ($jenis_rapor->nama ?? "") === "K13" ? TRUE : FALSE;
+            $s['kategori_sop'] = get_kategori_penilaian_mapel($s['id_mapel']);
         }
         $this->d['p'] = "v_view_mapel";
         $this->load->view("template_utama", $this->d);
@@ -38,19 +39,19 @@ class View_mapel extends CI_Controller
     public function cetak_absensi($id)
     {
 
-        $detil_mp = $this->db->query("select 
+        $detil_mp = $this->db->query("select
                 a.tasm, a.id_kelas, a.tasm, b.nama nmmapel, c.nama nmguru, c.nip, d.nama kelas
-                from t_guru_mapel a 
+                from t_guru_mapel a
                 inner join m_mapel b on a.id_mapel = b.id
                 inner join m_guru c on a.id_guru = c.id
                 inner join m_kelas d on a.id_kelas = d.id
                 where a.id = '" . $id . "'")->row_array();
 
-        $strq = "select 
+        $strq = "select
                 c.nama, c.jk
-                from t_kelas_siswa a 
+                from t_kelas_siswa a
                 inner join m_siswa c on a.id_siswa = c.id
-                where a.id_kelas = '" . $detil_mp['id_kelas'] . "' 
+                where a.id_kelas = '" . $detil_mp['id_kelas'] . "'
                 AND a.ta = LEFT('" . $detil_mp['tasm'] . "',4)
                 ORDER BY c.nama ASC";
 

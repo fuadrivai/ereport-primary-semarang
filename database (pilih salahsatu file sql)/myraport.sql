@@ -142,6 +142,7 @@ CREATE TABLE `m_mapel` (
   `kd_singkat` varchar(5) NOT NULL,
   `nama` varchar(150) NOT NULL,
   `kkm` int(2) NOT NULL,
+  `kategori_penilaian` enum('without_written','with_performance','without_performance') DEFAULT NULL,
   `is_sikap` enum('0','1') NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
@@ -703,12 +704,24 @@ INSERT INTO `t_naikkelas` (`id`, `id_siswa`, `ta`, `naik`, `catatan_wali`) VALUE
 CREATE TABLE `t_nilai` (
   `id` int(6) NOT NULL,
   `tasm` varchar(5) NOT NULL DEFAULT '0',
-  `jenis` enum('h','t','a') NOT NULL,
+  `jenis` enum('h','t','a','p','b','c') NOT NULL,
   `id_guru_mapel` int(6) NOT NULL,
   `id_mapel_kd` int(6) NOT NULL,
   `id_siswa` int(6) NOT NULL,
   `nilai` int(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+
+CREATE TABLE `t_nilai_buzz_detail` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_guru_mapel` int NOT NULL,
+  `id_siswa` int NOT NULL,
+  `tasm` varchar(5) NOT NULL,
+  `item_id` varchar(191) NOT NULL,
+  `item_title` varchar(255) NOT NULL,
+  `nilai` decimal(6,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_t_nilai_buzz_detail_item` (`id_guru_mapel`,`id_siswa`,`tasm`,`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 --
 -- Dumping data untuk tabel `t_nilai`
