@@ -54,16 +54,14 @@
                                 if ($kat === 'without_written') { ?>
                     <li class="list-group-item"><a href="<?= base_url() . "n_pengetahuan/index/" . $mk['id']; ?>"><i
                                 class="fa fa-chevron-right"></i> Unit Tests & Alternative Assessment</a></li>
-                    <li class="list-group-item"><a href="<?= base_url() . "n_catatan_guru/index/" . $mk['id']; ?>"><i
-                                class="fa fa-chevron-right"></i> Teachers' Note</a></li>
+
                     <li class="list-group-item"><a
                             href="<?= base_url() . "view_ledger/show_ledger/0/" . $mk['id_kelas']; ?>"><i
                                 class="fa fa-book"></i> Ledger <?= $mk['nmkelas']; ?></a></li>
                     <?php } else if ($kat === 'with_performance') { ?>
                     <li class="list-group-item"><a href="<?= base_url() . "n_pengetahuan/index/" . $mk['id']; ?>"><i
                                 class="fa fa-chevron-right"></i> Summative & Practical Assessment</a></li>
-                    <li class="list-group-item"><a href="<?= base_url() . "n_catatan_guru/index/" . $mk['id']; ?>"><i
-                                class="fa fa-chevron-right"></i> Teachers' Note</a></li>
+
                     <li class="list-group-item"><a
                             href="<?= base_url() . "view_ledger/show_ledger/0/" . $mk['id_kelas']; ?>"><i
                                 class="fa fa-book"></i> Ledger <?= $mk['nmkelas']; ?></a></li>
@@ -74,8 +72,7 @@
                     <li class="list-group-item"><a href="<?= base_url() . "n_keterampilan/index/" . $mk['id']; ?>"><i
                                 class="fa fa-chevron-right"></i> Skills</a></li>
                     <?php } ?>
-                    <li class="list-group-item"><a href="<?= base_url() . "n_catatan_guru/index/" . $mk['id']; ?>"><i
-                                class="fa fa-chevron-right"></i> Teachers' Note</a></li>
+
                     <li class="list-group-item"><a
                             href="<?= base_url() . "view_ledger/show_ledger/0/" . $mk['id_kelas']; ?>"><i
                                 class="fa fa-book"></i> Ledger <?= $mk['nmkelas']; ?></a></li>
