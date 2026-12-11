@@ -788,11 +788,19 @@ class N_catatan_guru extends CI_Controller {
         j($d);
     }
     public function simpan_nilai() {
+        release_session_lock();
         $p = $this->input->post();
         $id_guru_mapel = (int) ($p['id_guru_mapel'] ?? 0);
         $id_mapel_kd = (int) ($p['id_mapel_kd'] ?? 0);
-        $jenis = $p['jenis'] ?? 'c';
+        $jenis = !empty($p['jenis']) ? $p['jenis'] : 'c';
         $tasm = $this->d['tasm'];
+
+        if ($id_guru_mapel <= 0 || $id_mapel_kd <= 0) {
+            $d['status'] = "gagal";
+            $d['data'] = "Parameter mapel tidak lengkap. Silakan pilih menu Catatan terlebih dahulu.";
+            j($d);
+            return;
+        }
 
         $nilai_list = isset($p['nilai']) && is_array($p['nilai']) ? $p['nilai'] : array();
         $nilai_mid_list = isset($p['nilai_mid']) && is_array($p['nilai_mid']) ? $p['nilai_mid'] : array();
@@ -817,15 +825,22 @@ class N_catatan_guru extends CI_Controller {
 
             if ($cek > 0) {
                 $jumlah_sudah++;
-                $this->db->query(
+                $ok = $this->db->query(
                     "UPDATE t_nilai_cat SET nilai = ?, nilai_mid = ? WHERE id_guru_mapel = ? AND id_mapel_kd = ? AND id_siswa = ? AND jenis = ? AND tasm = ?",
                     array($nilai_final, $nilai_mid, $id_guru_mapel, $id_mapel_kd, $id_siswa, $jenis, $tasm)
                 );
             } else {
-                $this->db->query(
+                $ok = $this->db->query(
                     "INSERT INTO t_nilai_cat (tasm, jenis, id_guru_mapel, id_mapel_kd, id_siswa, nilai, nilai_mid) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     array($tasm, $jenis, $id_guru_mapel, $id_mapel_kd, $id_siswa, $nilai_final, $nilai_mid)
                 );
+            }
+
+            if (!$ok) {
+                $d['status'] = "gagal";
+                $d['data'] = "Terjadi kesalahan saat menyimpan ke database.";
+                j($d);
+                return;
             }
         }
 
