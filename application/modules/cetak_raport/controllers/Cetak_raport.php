@@ -202,6 +202,7 @@ class Cetak_raport extends CI_Controller
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
                                     AND a.tasm = '" . $tasm . "'")->result_array();
+        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm);
 
 
         $ambil_np_submp = $this->db->query("SELECT 
@@ -234,6 +235,24 @@ class Cetak_raport extends CI_Controller
                 $array1[$idx]['a'] = $a2['nilai'];
             } else if ($a2['jenis'] == "c") {
                 $array1[$idx]['c'] = $a2['catatan'];
+            } else if ($a2['jenis'] == "p") {
+                $array1[$idx]['p'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "b") {
+                $array1[$idx]['b'] = $a2['nilai'];
+            }
+        }
+        foreach ($ambil_uts as $a2) {
+            $idx = $a2['idmapel'];
+            if ($a2['jenis'] == "t") {
+                $array1[$idx]['t'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "a") {
+                $array1[$idx]['a'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "c") {
+                $array1[$idx]['c'] = $a2['catatan'];
+            } else if ($a2['jenis'] == "p") {
+                $array1[$idx]['p'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "b") {
+                $array1[$idx]['b'] = $a2['nilai'];
             }
         }
 
@@ -253,12 +272,6 @@ class Cetak_raport extends CI_Controller
             $d['kkm'] = $d['kkm'];
         }
         //echo var_dump($array1);
-
-        $bobot_h = $this->config->item('pnp_h');
-        $bobot_t = $this->config->item('pnp_t');
-        $bobot_a = $this->config->item('pnp_a');
-
-        $jml_bobot = $bobot_h + $bobot_t + $bobot_a;
 
         //MULAI HITUNG..
         $nilai_pengetahuan = array();
@@ -302,10 +315,14 @@ class Cetak_raport extends CI_Controller
 
             $__tengah = empty($array1[$k]['t']) ? 0 : $array1[$k]['t'];
             $__akhir = empty($array1[$k]['a']) ? 0 : $array1[$k]['a'];
-
-            $_np = round(((($bobot_h / $jml_bobot) * ($jumlah_n_h / $jumlah_h)) +
-                (($bobot_t / $jml_bobot) * $__tengah) +
-                (($bobot_a / $jml_bobot) * $__akhir)), 0);
+            $components_np = [
+                'h' => $array1[$k]['h'] ?? [],
+                'b' => $array1[$k]['b'] ?? 0,
+                't' => $__tengah,
+                'a' => $__akhir,
+                'p' => $array1[$k]['p'] ?? 0,
+            ];
+            $_np = hitung_nilai_sop($components_np, $k, (int)$d['semester'], false, $siswa['tingkat'] ?? null);
 
             $nilai_pengetahuan[$k]['nilai'] = number_format($_np);
             $nilai_pengetahuan[$k]['predikat'] = nilai_huruf($kkmx, $_np);

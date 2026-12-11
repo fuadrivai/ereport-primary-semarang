@@ -767,6 +767,28 @@ function get_kategori_penilaian_mapel($id_or_code_or_name, $force_refresh = fals
 	return 'without_performance';
 }
 
+function get_no_exam_grades()
+{
+	if (function_exists('get_instance')) {
+		$CI = &get_instance();
+		if (isset($CI->config)) {
+			$grades = $CI->config->item('no_exam_grades');
+			if (is_array($grades)) {
+				return array_values(array_unique(array_map('strval', $grades)));
+			}
+		}
+	}
+	return array();
+}
+
+function is_no_exam_grade($tingkat)
+{
+	if ($tingkat === null || $tingkat === '') {
+		return false;
+	}
+	return in_array((string)$tingkat, get_no_exam_grades(), true);
+}
+
 /**
  * Mendapatkan komposisi persentase bobot penilaian berdasarkan kategori SOP, semester, dan tingkat/jenjang.
  *
@@ -778,12 +800,7 @@ function get_kategori_penilaian_mapel($id_or_code_or_name, $force_refresh = fals
  */
 function get_bobot_penilaian_sop($kategori, $semester = 1, $is_pts = false, $tingkat = null)
 {
-	// 1. Kasus Khusus Grade 1 dan Grade 2 (tidak ada Mid dan Final Exam untuk semua kategori mapel)
-	// Sesuai Assessment Policy MHIS Section 3:
-	// "For grade levels that do not administer Mid-Semester and Final/End-of-Year Examinations
-	// (e.g., Grades 1–2 in Bintaro and Grade 1 in Semarang), the assessment composition is as follows:
-	// Unit Tests: 60%, Performance-Based Assessment: 30%, Buzz Assignment: 10%"
-	if ($tingkat !== null && in_array((string)$tingkat, ['1', '2'], true)) {
+	if (is_no_exam_grade($tingkat)) {
 		return ['ut' => 60, 'buzz' => 10, 'mid' => 0, 'final' => 0, 'perf' => 30];
 	}
 
@@ -889,10 +906,10 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 	// 3. Tentukan kategori mapel berdasarkan SOP
 	$kategori = get_kategori_penilaian_mapel($id_or_code_or_name);
 
-	// 4. Zero Re-input Guarantee untuk mapel without_written & Penanganan Grade 1 & 2
-	$is_grade_1_2 = ($tingkat !== null && in_array((string)$tingkat, ['1', '2'], true));
-	if ($is_grade_1_2) {
-		// Grade 1 & 2 tidak menyelenggarakan Mid dan Final Exam
+	// 4. Zero Re-input Guarantee untuk mapel without_written & tingkat tanpa ujian
+	$is_no_exam_grade = is_no_exam_grade($tingkat);
+	if ($is_no_exam_grade) {
+		// Tingkat ini tidak menyelenggarakan Mid dan Final Exam
 		// Jika guru terlanjur input di kolom Mid (t) atau Final (a) sedangkan kolom Performance (p) kosong,
 		// konversikan nilai tersebut ke Performance agar siswa tidak kehilangan nilai praktiknya.
 		if ($val_p <= 0) {
@@ -1061,8 +1078,8 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 			'with_performance' => 'With Performance Assessment',
 			'without_performance' => 'Without Performance Assessment'
 		];
-		if ($is_grade_1_2) {
-			$kat_label = 'Grade 1 & 2 No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
+		if ($is_no_exam_grade) {
+			$kat_label = 'Grade ' . $tingkat . ' No Mid/Final Exam (UT 60%, Performance 30%, Buzz 10%)';
 		} else {
 			$kat_label = $kategori_labels[$kategori] ?? $kategori;
 		}
@@ -1094,7 +1111,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 			if ($bobot['final'] > 0) {
 				$terms[] = "({$bobot['final']}% × " . round($val_a, 1) . ")";
 			}
-			if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $is_grade_1_2 || $val_p > 0)) {
+			if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $is_no_exam_grade || $val_p > 0)) {
 				$terms[] = "({$bobot['perf']}% × " . round($val_p, 1) . ")";
 			}
 		}
@@ -1104,13 +1121,13 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 			$penjelasan = "Assessment components not yet entered.";
 		} else {
 			$terms_str = implode(" + ", $terms);
-			if ($is_grade_1_2) {
+			if ($is_no_exam_grade) {
 				if ($total_bobot < 100) {
 					$langkah_hitung = "[ " . $terms_str . " ] / {$total_bobot}% = " . round($skor_tertimbang / 100, 2) . " / " . ($total_bobot / 100) . " = " . round($raw_nilai, 2) . " ≈ {$nilai_akhir}";
-					$penjelasan = "Grade 1 & 2 dynamic weighting: No Mid/Final Exam. Active weight total is {$total_bobot}%.";
+					$penjelasan = "Grade {$tingkat} dynamic weighting: No Mid/Final Exam. Active weight total is {$total_bobot}%.";
 				} else {
 					$langkah_hitung = $terms_str . " = " . round($raw_nilai, 2) . " ≈ {$nilai_akhir}";
-					$penjelasan = "Grade 1 & 2 standard calculation (UT: 60%, Performance: 30%, Buzz: 10%). No Mid/Final Exam.";
+					$penjelasan = "Grade {$tingkat} standard calculation (UT: 60%, Performance: 30%, Buzz: 10%). No Mid/Final Exam.";
 				}
 			} elseif ($total_bobot < 100) {
 				$langkah_hitung = "[ " . $terms_str . " ] / {$total_bobot}% = " . round($skor_tertimbang / 100, 2) . " / " . ($total_bobot / 100) . " = " . round($raw_nilai, 2) . " ≈ {$nilai_akhir}";
@@ -1129,7 +1146,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		if ($bobot['mid'] > 0) $rumus_dasar[] = "Mid: {$bobot['mid']}%";
 		if ($bobot['final'] > 0) $rumus_dasar[] = "Final: {$bobot['final']}%";
 		if ($bobot['perf'] > 0) {
-			if ($is_grade_1_2) {
+			if ($is_no_exam_grade) {
 				$rumus_dasar[] = "Performance: {$bobot['perf']}%";
 			} else {
 				$rumus_dasar[] = ($kategori === 'without_written') ? "Alternative: {$bobot['perf']}%" : "Practical: {$bobot['perf']}%";
