@@ -1823,7 +1823,7 @@ class Stakeholder_survey extends CI_Controller
         $review = $this->session->userdata('stakeholder_survey_review');
         $tahun = $this->db->where('id', (int) $survey['tahun_id'])->get('tahun')->row_array();
         $class_id = $tahun ? $this->survey->get_student_class_id($student_id, $tahun['tahun']) : null;
-        $questions = $this->survey->get_applicable_questons($survey_id, $class_id);
+        $questions = $this->survey->get_applicable_questions($survey_id, $class_id);
         if (
             !is_array($review)
             || !isset($review['survey_id'], $review['student_id'], $review['survey_hash'], $review['answers_hash'], $review['questions_hash'])
