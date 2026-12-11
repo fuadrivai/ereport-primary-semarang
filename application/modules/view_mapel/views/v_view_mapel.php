@@ -44,8 +44,8 @@
                     <?php } else if ($mk['kelompok'] == 'NNA' || $mk['kelompok'] == 'BI' || $mk['kelompok'] == 'KOG' || $mk['kelompok'] == 'FIMO' || $mk['kelompok'] == 'SEK') { ?>
                     <li class="list-group-item"><a href="<?= base_url() . "n_preschool/index/" . $mk['id']; ?>"><i
                                 class="fa fa-chevron-right"></i> Nilai <?= $mk['namamapel'] ?></a></li>
-                    <!-- <li class="list-group-item"><a href="<?= base_url() . "n_catatan_guru/index/" . $mk['id']; ?>"><i
-                                class="fa fa-chevron-right"></i> Teacher's Note</a></li> -->
+                    <li class="list-group-item"><a href="<?= base_url() . "n_catatan_guru/index/" . $mk['id']; ?>"><i
+                                class="fa fa-chevron-right"></i> Teacher's Note</a></li>
                     <?php } else if ($mk['kelompok'] == 'TAHFIZ') { ?>
                     <li class="list-group-item"><a href="<?= base_url() . "n_pengetahuan/index/" . $mk['id']; ?>"><i
                                 class="fa fa-chevron-right"></i> <?= $mk['namamapel'] ?></a></li>
