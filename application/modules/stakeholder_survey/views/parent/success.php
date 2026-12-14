@@ -33,6 +33,16 @@ $escape = function ($value) {
       <p>Jazakumullahu khairan for your valuable feedback and for supporting our school.</p>
       <p>May Allah bless our students, families, teachers, and the whole school community; grant us beneficial knowledge; and guide us to nurture good character and success. Ameen.</p>
     </section>
+    <?php if ($draft_key_to_clear !== null): ?>
+    <p id="draft-clear-warning" role="alert" hidden>Survey submitted, but the browser draft could not be removed. Please clear this tab's browser storage.</p>
+    <script>
+      try {
+        sessionStorage.removeItem(<?= json_encode($draft_key_to_clear, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
+      } catch (error) {
+        document.getElementById('draft-clear-warning').hidden = false;
+      }
+    </script>
+    <?php endif; ?>
     <a class="button" href="<?= $escape($report_url); ?>">View report card</a>
   </main>
 </body>

@@ -63,9 +63,9 @@
         <?php endif; ?>
         <br>
       <?php endforeach; ?>
-      <?php if ($result['question']['question_type'] === 'RADIO' && !empty($result['question']['comment_prompt']) && !empty($result['comments'])): ?>
+      <?php if ($result['question']['question_type'] === 'RADIO' && !empty($result['comments'])): ?>
         <h5>
-          <?= htmlspecialchars($result['question']['comment_prompt']); ?>
+          <?= htmlspecialchars(!empty($result['question']['comment_prompt']) ? $result['question']['comment_prompt'] : 'Reason'); ?>
           <?php if (!empty($result['question']['comment_prompt_indonesian'])): ?>
             <br><small><em><?= htmlspecialchars($result['question']['comment_prompt_indonesian']); ?></em></small>
           <?php endif; ?>

@@ -806,8 +806,11 @@ $old_answers = is_array($old_answers) ? $old_answers : array();
       <?php if (!empty($survey_error)): ?>
       <div class="alert" role="alert"><?= $escape($survey_error); ?></div>
       <?php endif; ?>
+      <div class="alert" id="draft-notice" role="status" aria-live="polite" hidden></div>
 
       <form id="survey-form" method="post"
+        data-draft-key="<?= $escape($draft_key); ?>"
+        data-server-answers="<?= $server_answers ? 'Y' : 'N'; ?>"
         action="<?= base_url('stakeholder_survey/submit/' . (int) $survey['id']); ?>">
         <input type="hidden" name="report_type" value="<?= $escape($report_type); ?>">
 
@@ -815,6 +818,8 @@ $old_answers = is_array($old_answers) ? $old_answers : array();
         <fieldset
           class="question-card <?= $question['question_type'] === 'CHECKBOX' ? 'checkbox-question' : ''; ?> <?= $question['question_type'] === 'RATING_MATRIX' ? 'matrix-question' : ''; ?>"
           data-question
+          data-question-id="<?= (int) $question['id']; ?>"
+          data-question-hash="<?= $escape($question_hashes[(int) $question['id']]); ?>"
           <?= $question['question_type'] === 'RATING_MATRIX' ? 'data-matrix-required="' . $question['is_required'] . '"' : ''; ?>>
           <legend class="question-title">
             <span>
@@ -1078,6 +1083,7 @@ $old_answers = is_array($old_answers) ? $old_answers : array();
     <footer class="footer">Mutiara Harapan Islamic School &nbsp;&bull;&nbsp; MHIS E-Report</footer>
   </main>
 
+  <script src="<?= base_url('aset/js/stakeholder-survey-draft.js'); ?>"></script>
   <script>
     (function () {
       var questions = document.querySelectorAll('[data-question]');
@@ -1182,9 +1188,10 @@ $old_answers = is_array($old_answers) ? $old_answers : array();
       document.querySelectorAll('.question-card input, .question-card select, .question-card textarea').forEach(function (input) {
         input.addEventListener('change', updateProgress);
         input.addEventListener('input', function () {
-          var card = input.closest('.question-card');
-          var counter = card ? card.querySelector('[data-character-count]') : null;
-          if (counter) counter.textContent = input.value.length;
+          if (input.tagName === 'TEXTAREA') {
+            var counter = input.parentElement.querySelector('[data-character-count]');
+            if (counter) counter.textContent = input.value.length;
+          }
           updateProgress();
         });
 
