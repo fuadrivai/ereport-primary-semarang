@@ -283,7 +283,8 @@ $all_comments = isset($keyword_insights['comments']) ? $keyword_insights['commen
     display: none !important;
   }
 
-  <blade media|%20print%20%7B%0D>.no-print,
+  @media print {
+  .no-print,
   .sidebar,
   .navbar,
   .footer,
@@ -1344,59 +1345,3 @@ $all_comments = isset($keyword_insights['comments']) ? $keyword_insights['commen
     });
   })();
 </script>
-<br>
-<?php endforeach; ?>
-<?php endforeach; ?>
-<?php if (!empty($result['summary']['comments'])): ?>
-<h5>
-  <?= htmlspecialchars($result['question']['comment_prompt']); ?>
-  <?php if (!empty($result['question']['comment_prompt_indonesian'])): ?>
-  <br><small><em><?= htmlspecialchars($result['question']['comment_prompt_indonesian']); ?></em></small>
-  <?php endif; ?>
-</h5>
-<ul><?php foreach ($result['summary']['comments'] as $comment): ?><li><?= nl2br(htmlspecialchars($comment)); ?></li>
-  <?php endforeach; ?></ul>
-<?php endif; ?>
-<?php elseif ($result['question']['question_type'] === 'RATING'): ?>
-<p>Average: <?= htmlspecialchars($result['summary']['average']); ?></p>
-<?php foreach ($result['summary']['distribution'] as $value => $count): ?>
-<span>Rating <?= $value; ?> — <?= htmlspecialchars($result['summary']['labels'][$value]); ?>:
-  <?= (int) $count; ?></span>
-<?php if (!empty($result['summary']['labels_indonesian'][$value])): ?>
-<br><small><em><?= htmlspecialchars($result['summary']['labels_indonesian'][$value]); ?></em></small>
-<?php endif; ?>
-<br>
-<?php endforeach; ?>
-<?php elseif ($result['question']['question_type'] === 'RADIO' || $result['question']['question_type'] === 'CHECKBOX'): ?>
-<?php foreach ($result['summary'] as $option): ?>
-<span><?= htmlspecialchars($option['label']); ?>: <?= (int) $option['count']; ?></span>
-<?php if (!empty($option['label_indonesian'])): ?>
-<br><small><em><?= htmlspecialchars($option['label_indonesian']); ?></em></small>
-<?php endif; ?>
-<?php if ($result['question']['question_type'] === 'CHECKBOX' && $result['question']['is_ranked'] === 'Y'): ?>
-<br><small>
-  <?php for ($rank = 1; $rank <= (int) $result['question']['max_choices']; $rank++): ?>
-  Rank <?= $rank; ?>:
-  <?= isset($option['rank_counts'][$rank]) ? (int) $option['rank_counts'][$rank] : 0; ?><?= $rank < (int) $result['question']['max_choices'] ? ' &bull; ' : ''; ?>
-  <?php endfor; ?>
-</small>
-<?php endif; ?>
-<br>
-<?php endforeach; ?>
-<?php if ($result['question']['question_type'] === 'RADIO' && !empty($result['comments'])): ?>
-<h5>
-  <?= htmlspecialchars(!empty($result['question']['comment_prompt']) ? $result['question']['comment_prompt'] : 'Reason'); ?>
-  <?php if (!empty($result['question']['comment_prompt_indonesian'])): ?>
-  <br><small><em><?= htmlspecialchars($result['question']['comment_prompt_indonesian']); ?></em></small>
-  <?php endif; ?>
-</h5>
-<ul><?php foreach ($result['comments'] as $comment): ?><li><?= nl2br(htmlspecialchars($comment)); ?></li>
-  <?php endforeach; ?></ul>
-<?php endif; ?>
-<?php else: ?>
-<ul><?php foreach ($result['summary'] as $answer): ?><li><?= nl2br(htmlspecialchars($answer)); ?></li>
-  <?php endforeach; ?></ul>
-<?php endif; ?>
-<?php endforeach; ?>
-</div>
-</div>
