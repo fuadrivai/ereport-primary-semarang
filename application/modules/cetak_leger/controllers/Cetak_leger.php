@@ -120,7 +120,7 @@ private function _build_ledger_data($id_kelas, $is_pts, $allowed_mapel_ids = nul
                 LIMIT 1
             ")->row();
 
-            $live = get_live_ledger_scores_siswa($id_siswa, $_tasm, $is_pts, $tingkat, true);
+            $live = get_live_ledger_scores_siswa($id_siswa, $_tasm, $is_pts, $tingkat, true, $id_kelas);
             $is_locked = (!empty($rapor) && !empty($rapor->id));
 
             if ($is_locked) {

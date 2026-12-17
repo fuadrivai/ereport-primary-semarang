@@ -184,6 +184,8 @@ class Cetak_raport extends CI_Controller
                                     WHERE a.id = $id_siswa AND b.ta = '" . $d['ta'] . "'")->row_array();
 
         $d['det_siswa'] = $siswa;
+        $id_kelas = (int) ($siswa['idkelas'] ?? 0);
+        $class_filter = $id_kelas > 0 ? " AND b.id_kelas = " . $id_kelas : "";
 
         $d['wali_kelas'] = $this->db->query("SELECT 
                                 a.*, b.nama nmguru, b.nip, 
@@ -201,8 +203,8 @@ class Cetak_raport extends CI_Controller
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
-                                    AND a.tasm = '" . $tasm . "'")->result_array();
-        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, false, true);
+                                    AND a.tasm = '" . $tasm . "'" . $class_filter)->result_array();
+        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
 
 
         $ambil_np_submp = $this->db->query("SELECT 
@@ -210,7 +212,7 @@ class Cetak_raport extends CI_Controller
                                     FROM t_nilai a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
 
         $array1 = array();
@@ -221,9 +223,13 @@ class Cetak_raport extends CI_Controller
         $array_kkm = array();
         foreach ($ambil_np as $a2) {
             $idx = $a2['idmapel'];
+            if (!isset($array1[$idx])) {
+                $array1[$idx] = array();
+            }
             $kkmx = $a2['kkm'];
             $array_kkm[] = $kkmx;
-            $lang_mapel = $a2['lang'];
+            $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
+            $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
 
             //$pc_nilai = explode("//", $a2['nilai']);
 
@@ -243,8 +249,19 @@ class Cetak_raport extends CI_Controller
         }
         foreach ($ambil_uts as $a2) {
             $idx = $a2['idmapel'];
-            if ($a2['jenis'] == "t") {
+            if (!isset($array1[$idx])) {
+                $array1[$idx] = array();
+            }
+            if (!isset($array1[$idx]['kkm'])) {
+                $array_kkm[] = $a2['kkm'];
+                $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
+                $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
+            }
+            if ($a2['jenis'] == "h") {
+                $array1[$idx]['h'][] = $a2['nilai'];
+            } else if ($a2['jenis'] == "t") {
                 $array1[$idx]['t'] = $a2['nilai'];
+                $array1[$idx]['kd_singkat'] = $a2['kd_singkat'];
             } else if ($a2['jenis'] == "a") {
                 $array1[$idx]['a'] = $a2['nilai'];
             } else if ($a2['jenis'] == "c") {
@@ -276,6 +293,13 @@ class Cetak_raport extends CI_Controller
         //MULAI HITUNG..
         $nilai_pengetahuan = array();
         foreach ($array1 as $k => $v) {
+            if (!isset($v['kkm'])) {
+                $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
+            }
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
 
             $jumlah_h = !empty($array1[$k]['h']) ? sizeof($array1[$k]['h']) : 0;
             $jumlah_n_h = 0;
@@ -315,12 +339,15 @@ class Cetak_raport extends CI_Controller
 
             $__tengah = empty($array1[$k]['t']) ? 0 : $array1[$k]['t'];
             $__akhir = empty($array1[$k]['a']) ? 0 : $array1[$k]['a'];
+            $__perf = empty($array1[$k]['p']) ? 0 : $array1[$k]['p'];
+            $__buzz = empty($array1[$k]['b']) ? 0 : $array1[$k]['b'];
+
             $components_np = [
                 'h' => $array1[$k]['h'] ?? [],
-                'b' => $array1[$k]['b'] ?? 0,
+                'b' => $__buzz,
                 't' => $__tengah,
                 'a' => $__akhir,
-                'p' => $array1[$k]['p'] ?? 0,
+                'p' => $__perf,
             ];
             $_np = hitung_nilai_sop($components_np, $k, (int)$d['semester'], false, $siswa['tingkat'] ?? null);
 
@@ -339,13 +366,14 @@ class Cetak_raport extends CI_Controller
         // Start NILAI KETRAMPILAN //
         //ambil nilai untuk siswa ybs
         $ambil_nk = $this->db->query("SELECT 
-                                    c.id idmapel, c.kkm, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
+                                    c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
                                     FROM t_nilai_ket a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
-                                    AND a.tasm = '" . $tasm . "'")->result_array();
+                                    AND a.tasm = '" . $tasm . "' AND a.nilai != 0" . $class_filter)->result_array();
+        $ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
 
         //echo var_dump($ambil_nk);
         //ambil id mapel, kode singkat
@@ -354,7 +382,7 @@ class Cetak_raport extends CI_Controller
                                     FROM t_nilai_ket a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
         //echo j($ambil_nk_submk);
 
@@ -368,15 +396,43 @@ class Cetak_raport extends CI_Controller
 
         foreach ($ambil_nk as $a22) {
             $idx = $a22['idmapel'];
+            if (!isset($array2[$idx])) {
+                $array2[$idx] = array();
+            }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? 'id');
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? 75;
             //$pc_nilai = explode("//", $a2['nilai']);
             if ($a22['jenis'] == "h") {
                 $array2[$idx]['h'][] = $a22['nilai'];
             } else if ($a22['jenis'] == "p") {
                 $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
             } else if ($a22['jenis'] == "t") {
                 $array2[$idx]['t'] = $a22['nilai'];
             } else if ($a22['jenis'] == "a") {
                 $array2[$idx]['a'] = $a22['nilai'];
+            }
+        }
+        foreach ($ambil_nkuts as $a22) {
+            $idx = $a22['idmapel'];
+            if (!isset($array2[$idx])) {
+                $array2[$idx] = array();
+            }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? ($array2[$idx]['lang'] ?? 'id'));
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? ($array2[$idx]['kkm'] ?? 75);
+            if ($a22['jenis'] == "h") {
+                $array2[$idx]['h'][] = $a22['nilai'];
+            } else if ($a22['jenis'] == "p") {
+                $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "t") {
+                $array2[$idx]['t'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "a") {
+                $array2[$idx]['a'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "c") {
+                $array2[$idx]['c'] = $a22['catatan'];
             }
         }
 
@@ -391,6 +447,13 @@ class Cetak_raport extends CI_Controller
 
         $nilai_keterampilan = array();
         foreach ($array2 as $k => $v) {
+            if (!isset($v['kkm'])) {
+                $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
+            }
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
             $jumlah_array_nilai = !empty($array2[$k]['h']) ? sizeof($array2[$k]['h']) : 0;
             $jumlah_nilai = 0;
 
@@ -425,13 +488,11 @@ class Cetak_raport extends CI_Controller
             foreach ($desk as $r => $s) {
                 $txt_desk[] = $r . " " . implode(", ", $s);
             }
-            $__tengah = empty($array2[$k]['t']) ? 0 : $array2[$k]['t'];
-            $__akhir = empty($array2[$k]['a']) ? 0 : $array2[$k]['a'];
-            $__praktik = empty($array2[$k]['p']) ? 0 : $array2[$k]['p'];
-            $_nilai_keterampilan = round(((($bobot_h / $jml_bobot) * ($jumlah_nilai / $jumlah_array_nilai)) +
-                (($bobot_t / $jml_bobot) * $__tengah) +
-                (($bobot_a / $jml_bobot) * $__akhir) +
-                (($bobot_p / $jml_bobot) * $__praktik)), 0);
+            $__praktik = !empty($array2[$k]['p']) ? (float)$array2[$k]['p'] : (float)($array1[$k]['p'] ?? 0);
+            $_nilai_keterampilan = hitung_nilai_keterampilan_sop([
+                'h' => $array2[$k]['h'] ?? [],
+                'p' => $__praktik
+            ], $k);
 
             $nilai_keterampilan[$k]['nilai'] = number_format($_nilai_keterampilan);
             $nilai_keterampilan[$k]['predikat'] = nilai_huruf($kkmx, $_nilai_keterampilan);
@@ -975,6 +1036,8 @@ class Cetak_raport extends CI_Controller
 
         $d['det_siswa'] = $siswa;
         $tingkat = $siswa['tingkat'];
+        $id_kelas = (int) ($siswa['idkelas'] ?? 0);
+        $class_filter = $id_kelas > 0 ? " AND b.id_kelas = " . $id_kelas : "";
 
         $d['det_raport'] = $this->db->query("SELECT * FROM tahun WHERE tahun = $tasm")->row();
         $jenis_rapor = getJenisRaport($d['det_raport']->id, $tingkat);
@@ -998,15 +1061,15 @@ class Cetak_raport extends CI_Controller
                                 INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                 WHERE a.id_siswa = $id_siswa
                                 AND a.tasm = '" . $tasm . "'
-                                AND a.nilai != 0
+                                AND a.nilai != 0" . $class_filter . "
                                 ")->result_array();
-        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, false, true);
+        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
         $ambil_np_submp = $this->db->query("SELECT 
                                     b.id_mapel, c.kd_singkat
                                     FROM t_nilai a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
 
         $array1 = array();
@@ -1015,7 +1078,6 @@ class Cetak_raport extends CI_Controller
             $array1[$a1['id_mapel']] = array();
         }
         $array_kkm = array();
-        $mapel_meta = array();
         foreach ($ambil_np as $a2) {
             $idx = $a2['idmapel'];
             if (!isset($array1[$idx])) {
@@ -1023,8 +1085,8 @@ class Cetak_raport extends CI_Controller
             }
             $kkmx = $a2['kkm'];
             $array_kkm[] = $kkmx;
-            $lang_mapel = $a2['lang'];
-            $mapel_meta[$idx] = array('kkm' => $kkmx, 'lang' => $lang_mapel);
+            $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
+            $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
 
             //$pc_nilai = explode("//", $a2['nilai']);
 
@@ -1047,9 +1109,10 @@ class Cetak_raport extends CI_Controller
             if (!isset($array1[$idx])) {
                 $array1[$idx] = array();
             }
-            if (!isset($mapel_meta[$idx])) {
+            if (!isset($array1[$idx]['kkm'])) {
                 $array_kkm[] = $a2['kkm'];
-                $mapel_meta[$idx] = array('kkm' => $a2['kkm'], 'lang' => $a2['lang']);
+                $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
+                $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
             }
 
             //$pc_nilai = explode("//", $a2['nilai']);
@@ -1096,12 +1159,13 @@ class Cetak_raport extends CI_Controller
         //MULAI HITUNG..
         $nilai_pengetahuan = array();
         foreach ($array1 as $k => $v) {
-            if (!isset($mapel_meta[$k])) {
+            if (!isset($v['kkm'])) {
                 $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
-                $mapel_meta[$k] = array('kkm' => $m_row['kkm'] ?? 75, 'lang' => $m_row['lang'] ?? 'id');
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
             }
-            $kkmx = $mapel_meta[$k]['kkm'];
-            $lang_mapel = $mapel_meta[$k]['lang'];
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
 
             $jumlah_h = !empty($array1[$k]['h']) ? sizeof($array1[$k]['h']) : 0;
             $jumlah_n_h = 0;
@@ -1141,12 +1205,15 @@ class Cetak_raport extends CI_Controller
 
             $__tengah = empty($array1[$k]['t']) ? 0 : $array1[$k]['t'];
             $__akhir = empty($array1[$k]['a']) ? 0 : $array1[$k]['a'];
+            $__perf = empty($array1[$k]['p']) ? 0 : $array1[$k]['p'];
+            $__buzz = empty($array1[$k]['b']) ? 0 : $array1[$k]['b'];
+
             $components_np = [
                 'h' => $array1[$k]['h'] ?? [],
-                'b' => $array1[$k]['b'] ?? 0,
+                'b' => $__buzz,
                 't' => $__tengah,
                 'a' => $__akhir,
-                'p' => $array1[$k]['p'] ?? 0,
+                'p' => $__perf,
             ];
             $_np = hitung_nilai_sop($components_np, $k, (int)$d['semester'], false, $tingkat);
 
@@ -1165,14 +1232,14 @@ class Cetak_raport extends CI_Controller
         // Start NILAI KETRAMPILAN //
         //ambil nilai untuk siswa ybs
         $ambil_nk = $this->db->query("SELECT 
-                                c.id idmapel, c.kkm, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
+                                c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
                                 FROM t_nilai_ket a
                                 INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                 INNER JOIN m_mapel c ON b.id_mapel = c.id
                                 INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                 WHERE a.id_siswa = $id_siswa
-                                AND a.tasm = '" . $tasm . "' AND a.nilai != 0")->result_array();
-        $ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, false, true);
+                                AND a.tasm = '" . $tasm . "' AND a.nilai != 0" . $class_filter)->result_array();
+        $ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
         //echo var_dump($ambil_nk);
         //ambil id mapel, kode singkat
         $ambil_nk_submk = $this->db->query("SELECT 
@@ -1180,7 +1247,7 @@ class Cetak_raport extends CI_Controller
                                     FROM t_nilai_ket a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
         //echo j($ambil_nk_submk);
 
@@ -1197,11 +1264,15 @@ class Cetak_raport extends CI_Controller
             if (!isset($array2[$idx])) {
                 $array2[$idx] = array();
             }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? 'id');
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? 75;
             //$pc_nilai = explode("//", $a2['nilai']);
             if ($a22['jenis'] == "h") {
                 $array2[$idx]['h'][] = $a22['nilai'];
             } else if ($a22['jenis'] == "p") {
                 $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
             } else if ($a22['jenis'] == "t") {
                 $array2[$idx]['t'] = $a22['nilai'];
             } else if ($a22['jenis'] == "a") {
@@ -1213,11 +1284,15 @@ class Cetak_raport extends CI_Controller
             if (!isset($array2[$idx])) {
                 $array2[$idx] = array();
             }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? ($array2[$idx]['lang'] ?? 'id'));
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? ($array2[$idx]['kkm'] ?? 75);
             //$pc_nilai = explode("//", $a2['nilai']);
             if ($a22['jenis'] == "h") {
                 $array2[$idx]['h'][] = $a22['nilai'];
             } else if ($a22['jenis'] == "p") {
                 $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
             } else if ($a22['jenis'] == "t") {
                 $array2[$idx]['t'] = $a22['nilai'];
             } else if ($a22['jenis'] == "a") {
@@ -1237,12 +1312,13 @@ class Cetak_raport extends CI_Controller
 
         $nilai_keterampilan = array();
         foreach ($array2 as $k => $v) {
-            if (!isset($mapel_meta[$k])) {
+            if (!isset($v['kkm'])) {
                 $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
-                $mapel_meta[$k] = array('kkm' => $m_row['kkm'] ?? 75, 'lang' => $m_row['lang'] ?? 'id');
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
             }
-            $kkmx = $mapel_meta[$k]['kkm'];
-            $lang_mapel = $mapel_meta[$k]['lang'];
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
 
             $jumlah_array_nilai = !empty($array2[$k]['h']) ? sizeof($array2[$k]['h']) : 0;
             $jumlah_nilai = 0;
@@ -1278,11 +1354,11 @@ class Cetak_raport extends CI_Controller
             foreach ($desk as $r => $s) {
                 $txt_desk[] = $r . " " . implode(", ", $s);
             }
-            $comp_k = [
+            $__praktik = !empty($array2[$k]['p']) ? (float)$array2[$k]['p'] : (float)($array1[$k]['p'] ?? 0);
+            $_nilai_keterampilan = hitung_nilai_keterampilan_sop([
                 'h' => $array2[$k]['h'] ?? [],
-                'p' => !empty($array2[$k]['p']) ? (float)$array2[$k]['p'] : (float)($array1[$k]['p'] ?? 0),
-            ];
-            $_nilai_keterampilan = hitung_nilai_keterampilan_sop($comp_k, $k);
+                'p' => $__praktik
+            ], $k);
 
             $nilai_keterampilan[$k]['nilai'] = number_format($_nilai_keterampilan);
             $nilai_keterampilan[$k]['predikat'] = nilai_huruf($kkmx, $_nilai_keterampilan);
@@ -2127,6 +2203,8 @@ class Cetak_raport extends CI_Controller
                                     WHERE a.id = $id_siswa AND b.ta = '" . $d['ta'] . "'")->row_array();
 
         $d['det_siswa'] = $siswa;
+        $id_kelas = (int) ($siswa['idkelas'] ?? 0);
+        $class_filter = $id_kelas > 0 ? " AND b.id_kelas = " . $id_kelas : "";
 
         $d['wali_kelas'] = $this->db->query("SELECT 
                                 a.*, b.nama nmguru, b.nip, 
@@ -2144,7 +2222,8 @@ class Cetak_raport extends CI_Controller
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
-                                    AND a.tasm = '" . $tasm . "'")->result_array();
+                                    AND a.tasm = '" . $tasm . "'" . $class_filter)->result_array();
+        $ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
 
 
         $ambil_np_submp = $this->db->query("SELECT 
@@ -2152,7 +2231,7 @@ class Cetak_raport extends CI_Controller
                                     FROM t_nilai a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
 
         $array1 = array();
@@ -2163,9 +2242,13 @@ class Cetak_raport extends CI_Controller
         $array_kkm = array();
         foreach ($ambil_np as $a2) {
             $idx = $a2['idmapel'];
+            if (!isset($array1[$idx])) {
+                $array1[$idx] = array();
+            }
             $kkmx = $a2['kkm'];
             $array_kkm[] = $kkmx;
-            $lang_mapel = $a2['lang'];
+            $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
+            $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
 
             //$pc_nilai = explode("//", $a2['nilai']);
 
@@ -2177,6 +2260,34 @@ class Cetak_raport extends CI_Controller
                 $array1[$idx]['a'] = $a2['nilai'];
             } else if ($a2['jenis'] == "c") {
                 $array1[$idx]['c'] = $a2['catatan'];
+            } else if ($a2['jenis'] == "p") {
+                $array1[$idx]['p'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "b") {
+                $array1[$idx]['b'] = $a2['nilai'];
+            }
+        }
+        foreach ($ambil_uts as $a2) {
+            $idx = $a2['idmapel'];
+            if (!isset($array1[$idx])) {
+                $array1[$idx] = array();
+            }
+            if (!isset($array1[$idx]['kkm'])) {
+                $array_kkm[] = $a2['kkm'];
+                $array1[$idx]['kkm'] = $a2['kkm'] ?? 75;
+                $array1[$idx]['lang'] = $this->_subject_language($a2['lang'] ?? 'id');
+            }
+            if ($a2['jenis'] == "h") {
+                $array1[$idx]['h'][] = $a2['nilai'];
+            } else if ($a2['jenis'] == "t") {
+                $array1[$idx]['t'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "a") {
+                $array1[$idx]['a'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "c") {
+                $array1[$idx]['c'] = $a2['catatan'];
+            } else if ($a2['jenis'] == "p") {
+                $array1[$idx]['p'] = $a2['nilai'];
+            } else if ($a2['jenis'] == "b") {
+                $array1[$idx]['b'] = $a2['nilai'];
             }
         }
 
@@ -2207,6 +2318,13 @@ class Cetak_raport extends CI_Controller
         //MULAI HITUNG..
         $nilai_pengetahuan = array();
         foreach ($array1 as $k => $v) {
+            if (!isset($v['kkm'])) {
+                $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
+            }
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
 
             $jumlah_h = !empty($array1[$k]['h']) ? sizeof($array1[$k]['h']) : 0;
             $jumlah_n_h = 0;
@@ -2246,10 +2364,17 @@ class Cetak_raport extends CI_Controller
 
             $__tengah = empty($array1[$k]['t']) ? 0 : $array1[$k]['t'];
             $__akhir = empty($array1[$k]['a']) ? 0 : $array1[$k]['a'];
+            $__perf = empty($array1[$k]['p']) ? 0 : $array1[$k]['p'];
+            $__buzz = empty($array1[$k]['b']) ? 0 : $array1[$k]['b'];
 
-            $_np = round(((($bobot_h / $jml_bobot) * ($jumlah_n_h / $jumlah_h)) +
-                (($bobot_t / $jml_bobot) * $__tengah) +
-                (($bobot_a / $jml_bobot) * $__akhir)), 0);
+            $components_np = [
+                'h' => $array1[$k]['h'] ?? [],
+                'b' => $__buzz,
+                't' => $__tengah,
+                'a' => $__akhir,
+                'p' => $__perf,
+            ];
+            $_np = hitung_nilai_sop($components_np, $k, (int)$d['semester'], false, $siswa['tingkat'] ?? null);
 
             $nilai_pengetahuan[$k]['nilai'] = number_format($_np);
             $nilai_pengetahuan[$k]['predikat'] = nilai_huruf($kkmx, $_np);
@@ -2266,13 +2391,14 @@ class Cetak_raport extends CI_Controller
         // Start NILAI KETRAMPILAN //
         //ambil nilai untuk siswa ybs
         $ambil_nk = $this->db->query("SELECT 
-                                    c.id idmapel, c.kkm, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
+                                    c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
                                     FROM t_nilai_ket a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
-                                    AND a.tasm = '" . $tasm . "'")->result_array();
+                                    AND a.tasm = '" . $tasm . "'" . $class_filter)->result_array();
+        $ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, false, $id_kelas > 0 ? $id_kelas : null);
         $ambil_nicb = $this->db->query("SELECT 
         c.id idmapel, c.kkm, a.tasm, c.kd_singkat, a.jenis, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
         FROM t_nilai_icb a
@@ -2305,7 +2431,7 @@ class Cetak_raport extends CI_Controller
                                     FROM t_nilai_ket a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
-                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+                                    WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'" . $class_filter . "
                                     GROUP BY b.id_mapel")->result_array();
         //echo j($ambil_nk_submk);
         $ambil_nc = $this->db->query("SELECT 
@@ -2326,11 +2452,37 @@ class Cetak_raport extends CI_Controller
 
         foreach ($ambil_nk as $a22) {
             $idx = $a22['idmapel'];
+            if (!isset($array2[$idx])) {
+                $array2[$idx] = array();
+            }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? 'id');
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? 75;
             //$pc_nilai = explode("//", $a2['nilai']);
             if ($a22['jenis'] == "h") {
                 $array2[$idx]['h'][] = $a22['nilai'];
             } else if ($a22['jenis'] == "p") {
                 $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "t") {
+                $array2[$idx]['t'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "a") {
+                $array2[$idx]['a'] = $a22['nilai'];
+            }
+        }
+        foreach ($ambil_nkuts as $a22) {
+            $idx = $a22['idmapel'];
+            if (!isset($array2[$idx])) {
+                $array2[$idx] = array();
+            }
+            $array2[$idx]['lang'] = $this->_subject_language($a22['lang'] ?? ($array2[$idx]['lang'] ?? 'id'));
+            $array2[$idx]['kkm'] = $a22['kkm'] ?? ($array2[$idx]['kkm'] ?? 75);
+            if ($a22['jenis'] == "h") {
+                $array2[$idx]['h'][] = $a22['nilai'];
+            } else if ($a22['jenis'] == "p") {
+                $array2[$idx]['p'] = $a22['nilai'];
+            } else if ($a22['jenis'] == "b") {
+                $array2[$idx]['b'] = $a22['nilai'];
             } else if ($a22['jenis'] == "t") {
                 $array2[$idx]['t'] = $a22['nilai'];
             } else if ($a22['jenis'] == "a") {
@@ -2372,6 +2524,13 @@ class Cetak_raport extends CI_Controller
         $pss_aspect = array();
         $la_aspect = array();
         foreach ($array2 as $k => $v) {
+            if (!isset($v['kkm'])) {
+                $m_row = $this->db->select('kkm, lang')->where('id', $k)->get('m_mapel')->row_array();
+                $v['kkm'] = $m_row['kkm'] ?? 75;
+                $v['lang'] = $m_row['lang'] ?? 'id';
+            }
+            $lang_mapel = $this->_subject_language($v['lang'] ?? 'id');
+            $kkmx = $v['kkm'] ?? 75;
             $jumlah_array_nilai = !empty($array2[$k]['h']) ? sizeof($array2[$k]['h']) : 0;
             $jumlah_nilai = 0;
 
@@ -2424,14 +2583,12 @@ class Cetak_raport extends CI_Controller
             foreach ($desk as $r => $s) {
                 $txt_desk[] = $r . " " . implode(", ", $s);
             }
-            $__tengah = empty($array2[$k]['t']) ? 0 : $array2[$k]['t'];
-            $__akhir = empty($array2[$k]['a']) ? 0 : $array2[$k]['a'];
-            $__praktik = empty($array2[$k]['p']) ? 0 : $array2[$k]['p'];
+            $__praktik = !empty($array2[$k]['p']) ? (float)$array2[$k]['p'] : (float)($array1[$k]['p'] ?? 0);
             $nilai_keterampilan[$k]['catatan'] = empty($array2[$k]['c']) ? '-' : $array2[$k]['c'];
-            $_nilai_keterampilan = round(((($bobot_h / $jml_bobot) * ($jumlah_nilai / $jumlah_array_nilai)) +
-                (($bobot_t / $jml_bobot) * $__tengah) +
-                (($bobot_a / $jml_bobot) * $__akhir) +
-                (($bobot_p / $jml_bobot) * $__praktik)), 0);
+            $_nilai_keterampilan = hitung_nilai_keterampilan_sop([
+                'h' => $array2[$k]['h'] ?? [],
+                'p' => $__praktik
+            ], $k);
 
             $nilai_keterampilan[$k]['nilai'] = number_format($_nilai_keterampilan);
             $nilai_keterampilan[$k]['predikat'] = nilai_huruf($kkmx, $_nilai_keterampilan);
@@ -3394,17 +3551,36 @@ class Cetak_raport extends CI_Controller
         return preg_replace('/[^a-zA-Z0-9_\-]/', '_', $name);
     }
 
+    private function _subject_language($language): string
+    {
+        return strtolower(trim((string) $language)) === 'eng' ? 'eng' : 'id';
+    }
+
     function hitung_nilai_pengetahuan($table, $id_siswa, $tasm, $siswa)
     {
-        $semester = (int)substr($tasm, 4, 1);
-        if ($semester === 0) {
-            $semester = 1;
+        $tahun_num = substr($tasm, 0, 4);
+        $sem_aktif = (int)substr($tasm, 4, 1);
+        if ($sem_aktif === 0) {
+            $sem_aktif = 1;
         }
-        $array1 = $this->mapping_nilai($table, $id_siswa, $tasm);
+        if (is_object($siswa)) {
+            $tingkat_siswa = $siswa->tingkat ?? null;
+            $id_kelas = $siswa->id_kelas ?? null;
+        } else if (is_numeric($siswa)) {
+            $id_kelas = $siswa;
+            $s_obj = siswa($id_siswa, $tahun_num);
+            $tingkat_siswa = $s_obj->tingkat ?? null;
+        } else {
+            $s_obj = siswa($id_siswa, $tahun_num);
+            $tingkat_siswa = $s_obj->tingkat ?? null;
+            $id_kelas = $s_obj->id_kelas ?? null;
+        }
+
+        $array1 = $this->mapping_nilai($table, $id_siswa, $tasm, $id_kelas);
         $nilai_pengetahuan = [];
         foreach ($array1 as $k) {
+            $lang_mapel = $this->_subject_language($k['lang'] ?? 'id');
             $kkmx = $k['kkm'] ?? 75;
-            $lang_mapel = $k['lang'] ?? 'id';
 
             $jumlah_h = !empty($k['h']) ? sizeof($k['h']) : 0;
             $jumlah_n_h = 0;
@@ -3418,15 +3594,17 @@ class Cetak_raport extends CI_Controller
                 $pc_nilai_h = explode("//", $arrayh);
                 $_desk = nilai_pre($kkmx, $pc_nilai_h[0], $lang_mapel);
                 $do = do_lang($kkmx, $pc_nilai_h[0]);
-                if ($lang_mapel == "eng") {
+                if (($lang_mapel ?? "") == "eng") {
 
                     $_desk1 = 'However, you ' . $do . ' continue to develop your comprehension on how to';
                     $desk[$_desk][] = "on how to " . $pc_nilai_h[1];
                     $desk[$_desk1][] = $pc_nilai_hmin[1];
                 } else {
-                    $_desk1 = 'Akan tetapi, kamu harus tetap belajar dan banyak latihan di rumah untuk';
-                    $desk[$pc_nilai_h[1]][] = "dengan " . $_desk;
-                    $desk[$_desk1][] = $pc_nilai_hmin[1];
+                    if (count($pc_nilai_h) > 0) {
+                        $_desk1 = 'Akan tetapi, kamu harus tetap belajar dan banyak latihan di rumah untuk';
+                        $desk[$pc_nilai_h[1]][] = "dengan " . $_desk;
+                        $desk[$_desk1][] = $pc_nilai_hmin[1];
+                    }
                 }
                 foreach ($k['h'] as $j) {
                     $pc_nilai_h = explode("//", $j);
@@ -3444,39 +3622,43 @@ class Cetak_raport extends CI_Controller
 
             $__tengah = empty($k['t']) ? 0 : $k['t'];
             $__akhir = empty($k['a']) ? 0 : $k['a'];
+            $__perf = empty($k['p']) ? 0 : $k['p'];
+            $__buzz = empty($k['b']) ? 0 : $k['b'];
+
             $components_np = [
                 'h' => $k['h'] ?? [],
-                'b' => $k['b'] ?? 0,
+                'b' => $__buzz,
                 't' => $__tengah,
                 'a' => $__akhir,
-                'p' => $k['p'] ?? 0,
+                'p' => $__perf,
             ];
-            $_np = hitung_nilai_sop($components_np, $k['id_mapel'], $semester, false, $siswa->tingkat ?? null);
+            $_np = hitung_nilai_sop($components_np, $k['id_mapel'], $sem_aktif, false, $tingkat_siswa);
 
-            $guru_mapel = get_guru_mapel($k['id_mapel'], $siswa->id_kelas, $tasm);
+            $guru_mapel = get_guru_mapel($k['id_mapel'], $id_kelas, $tasm);
+            $kkm_val = $k['kkm'] ?? $kkmx;
             $pengetahuan = [
                 'id_mapel' => $k['id_mapel'],
-                'nama_guru' => $guru_mapel->namaguru,
+                'nama_guru' => $guru_mapel->namaguru ?? '',
                 'mapel' => $k['mapel'],
                 'mapel_diknas' => $k['mapel_diknas'],
                 'kelompok' => $k['kelompok'],
                 'kd_singkat' => $k['kd_singkat'],
                 'nilai' => number_format($_np),
-                'predikat' => nilai_huruf($kkmx, $_np),
-                'kkm' => $kkmx,
+                'predikat' => nilai_huruf($kkm_val, $_np),
+                'kkm' => $kkm_val,
                 "tipe" => 1, // 1. Pengetahuan 2. Keterampilan
 
             ];
 
-            $nilai = get_catatan_primary($id_siswa, $tasm, $guru_mapel->id_guru_mapel);
-            if (($nilai->catatan ?? "") == "") {
+            $nilai = function_exists('get_catatan_primary') ? get_catatan_primary($id_siswa, $tasm, $guru_mapel->id_guru_mapel ?? null) : null;
+            if (!empty($nilai) && isset($nilai->catatan) && $nilai->catatan != "") {
+                $pengetahuan['desk'] =  $nilai->catatan;
+            } else {
                 if ($lang_mapel == 'eng') {
                     $pengetahuan['desk'] =  empty($k['c']) ? 'You did ' . str_replace('; ', '. ', implode("; ", $txt_desk)) : $k['c'];
                 } else {
                     $pengetahuan['desk'] =  empty($k['c']) ? 'Kamu telah ' . str_replace('; ', '. ', implode("; ", $txt_desk)) : $k['c'];
                 }
-            } else {
-                $pengetahuan['desk'] =  $nilai->catatan;
             }
 
             $nilai_pengetahuan[] = $pengetahuan;
@@ -3486,12 +3668,12 @@ class Cetak_raport extends CI_Controller
         return $nilai_pengetahuan;
     }
 
-    function mapping_nilai($table, $id_siswa, $tasm)
+    function mapping_nilai($table, $id_siswa, $tasm, $id_kelas = null)
     {
         $array1 = [];
-        $ambil_np_submp = get_nilai_sub($table, $id_siswa, $tasm);
-        $ambil_np = get_nilai_utama($table, $id_siswa, $tasm);
-        $ambil_uts = get_nilai_uts($table, $id_siswa, $tasm, false, true);
+        $ambil_np_submp = get_nilai_sub($table, $id_siswa, $tasm, $id_kelas);
+        $ambil_np = get_nilai_utama($table, $id_siswa, $tasm, false, $id_kelas);
+        $ambil_uts = get_nilai_uts($table, $id_siswa, $tasm, false, $id_kelas);
 
         foreach ($ambil_np_submp as $a1) {
             $mapel = $this->db->get_where('m_mapel', ['id' => $a1['id_mapel']])->row();
@@ -3501,8 +3683,8 @@ class Cetak_raport extends CI_Controller
                 'mapel_diknas' => $mapel->nama_diknas ?? "", //nama mapel
                 'kelompok' => $mapel->kelompok, //nama mapel
                 'kd_singkat' => $a1['kd_singkat'],
+                'lang' => $this->_subject_language($mapel->lang ?? 'id'),
                 'kkm' => $mapel->kkm ?? 75,
-                'lang' => $mapel->lang ?? 'id',
             ];
             foreach ($ambil_np as $a2) {
                 $idx = $a2['idmapel'];
@@ -3520,6 +3702,8 @@ class Cetak_raport extends CI_Controller
                     } else if ($a2['jenis'] == "h") {
                         $data_nilai['h'][] = $a2['nilai'];
                     }
+                    $data_nilai['kkm'] = $a2['kkm'] ?? $data_nilai['kkm'];
+                    $data_nilai['lang'] = $this->_subject_language($a2['lang'] ?? $data_nilai['lang']);
                 }
             }
             foreach ($ambil_uts as $a2) {
@@ -3538,6 +3722,8 @@ class Cetak_raport extends CI_Controller
                     } else if ($a2['jenis'] == "h") {
                         $data_nilai['h'][] = $a2['nilai'];
                     }
+                    $data_nilai['kkm'] = $a2['kkm'] ?? $data_nilai['kkm'];
+                    $data_nilai['lang'] = $this->_subject_language($a2['lang'] ?? $data_nilai['lang']);
                 }
             }
             $array1[] = $data_nilai;
@@ -3547,17 +3733,27 @@ class Cetak_raport extends CI_Controller
 
     function hitung_nilai_keterampilan($table, $id_siswa, $tasm, $siswa)
     {
+        $tahun_num = substr($tasm, 0, 4);
+        if (is_object($siswa)) {
+            $id_kelas = $siswa->id_kelas ?? null;
+        } else if (is_numeric($siswa)) {
+            $id_kelas = $siswa;
+        } else {
+            $s_obj = siswa($id_siswa, $tahun_num);
+            $id_kelas = $s_obj->id_kelas ?? null;
+        }
+
         $perf_fallback = [];
-        foreach (get_nilai_uts('t_nilai', $id_siswa, $tasm, false, true) as $row_p) {
+        foreach (get_nilai_uts('t_nilai', $id_siswa, $tasm, false, $id_kelas) as $row_p) {
             if ($row_p['jenis'] === 'p') {
                 $perf_fallback[(int)$row_p['idmapel']] = (float)$row_p['nilai'];
             }
         }
-        $array2 = $this->mapping_nilai_keterampilan($table, $id_siswa, $tasm);
+        $array2 = $this->mapping_nilai_keterampilan($table, $id_siswa, $tasm, $id_kelas);
         $nilai_keterampilan = array();
         foreach ($array2 as $k) {
+            $lang_mapel = $this->_subject_language($k['lang'] ?? 'id');
             $kkmx = $k['kkm'] ?? 75;
-            $lang_mapel = $k['lang'] ?? 'id';
 
             $jumlah_array_nilai = !empty($k['h']) ? sizeof($k['h']) : 0;
             $jumlah_nilai = 0;
@@ -3592,32 +3788,34 @@ class Cetak_raport extends CI_Controller
             foreach ($desk as $r => $s) {
                 $txt_desk[] = $r . " " . implode(", ", $s);
             }
-            $comp_k = [
+            $__praktik = !empty($k['p']) ? (float)$k['p'] : ($perf_fallback[(int)$k['id_mapel']] ?? 0);
+            $_nilai_keterampilan = hitung_nilai_keterampilan_sop([
                 'h' => $k['h'] ?? [],
-                'p' => !empty($k['p']) ? (float)$k['p'] : ($perf_fallback[(int)$k['id_mapel']] ?? 0),
-            ];
-            $_nilai_keterampilan = hitung_nilai_keterampilan_sop($comp_k, $k['id_mapel']);
-            $guru_mapel = get_guru_mapel($k['id_mapel'], $siswa->id_kelas, $tasm);
+                'p' => $__praktik
+            ], $k['id_mapel']);
+
+            $guru_mapel = get_guru_mapel($k['id_mapel'], $id_kelas, $tasm);
+            $kkm_val = $k['kkm'] ?? $kkmx;
             $keterampilan = [
                 'id_mapel' => $k['id_mapel'],
-                'nama_guru' => $guru_mapel->namaguru,
+                'nama_guru' => $guru_mapel->namaguru ?? '',
                 'mapel' => $k['mapel'],
                 'mapel_diknas' => $k['mapel_diknas'],
                 'kd_singkat' => $k['kd_singkat'],
                 'nilai' => number_format($_nilai_keterampilan),
-                'kkm' => $kkmx,
-                'predikat' => nilai_huruf($kkmx, $_nilai_keterampilan),
+                'kkm' => $kkm_val,
+                'predikat' => nilai_huruf($kkm_val, $_nilai_keterampilan),
                 "tipe" => 2, // 1. pengetauan 2. keterampilan
             ];
-            $nilai = get_catatan_keterampilan_primary($id_siswa, $tasm, $guru_mapel->id_guru_mapel);
-            if (($nilai->catatan ?? "") == "") {
+            $nilai = function_exists('get_catatan_keterampilan_primary') ? get_catatan_keterampilan_primary($id_siswa, $tasm, $guru_mapel->id_guru_mapel ?? null) : null;
+            if (!empty($nilai) && isset($nilai->catatan) && $nilai->catatan != "") {
+                $keterampilan['desk'] =  $nilai->catatan;
+            } else {
                 if ($lang_mapel == 'eng') {
                     $keterampilan['desk'] = empty($k['c']) ? 'You did ' . str_replace('; ', '. ', implode("; ", $txt_desk)) : $k['c'];
                 } else {
                     $keterampilan['desk'] = empty($k['c']) ? 'Kamu telah ' . str_replace('; ', '. ', implode("; ", $txt_desk)) : $k['c'];
                 }
-            } else {
-                $keterampilan['desk'] =  $nilai->catatan;
             }
             $nilai_keterampilan[] = $keterampilan;
         }
@@ -3626,12 +3824,12 @@ class Cetak_raport extends CI_Controller
         return $nilai_keterampilan;
     }
 
-    function mapping_nilai_keterampilan($table, $id_siswa, $tasm)
+    function mapping_nilai_keterampilan($table, $id_siswa, $tasm, $id_kelas = null)
     {
         $array1 = [];
-        $ambil_np_submp = get_nilai_sub($table, $id_siswa, $tasm);
-        $ambil_np = get_nilai_utama($table, $id_siswa, $tasm);
-        $ambil_uts = get_nilai_uts($table, $id_siswa, $tasm, false, true);
+        $ambil_np_submp = get_nilai_sub($table, $id_siswa, $tasm, $id_kelas);
+        $ambil_np = get_nilai_utama($table, $id_siswa, $tasm, false, $id_kelas);
+        $ambil_uts = get_nilai_uts($table, $id_siswa, $tasm, false, $id_kelas);
 
         foreach ($ambil_np_submp as $a1) {
             $mapel = $this->db->get_where('m_mapel', ['id' => $a1['id_mapel']])->row();
@@ -3640,8 +3838,8 @@ class Cetak_raport extends CI_Controller
                 'mapel' => $mapel->nama, //nama mapel
                 'mapel_diknas' => $mapel->nama_diknas ?? "", //nama mapel
                 'kd_singkat' => $a1['kd_singkat'],
+                'lang' => $this->_subject_language($mapel->lang ?? 'id'),
                 'kkm' => $mapel->kkm ?? 75,
-                'lang' => $mapel->lang ?? 'id',
             ];
             foreach ($ambil_np as $a2) {
                 $idx = $a2['idmapel'];
@@ -3654,9 +3852,12 @@ class Cetak_raport extends CI_Controller
                         $data_nilai['c'] = $a2['catatan'];
                     } else if ($a2['jenis'] == "p") {
                         $data_nilai['p'] = $a2['nilai'];
+                    } else if ($a2['jenis'] == "b") {
+                        $data_nilai['b'] = $a2['nilai'];
                     } else if ($a2['jenis'] == "h") {
                         $data_nilai['h'][] = $a2['nilai'];
                     }
+                    $data_nilai['kkm'] = $a2['kkm'] ?? $data_nilai['kkm'];
                 }
             }
             foreach ($ambil_uts as $a2) {
@@ -3670,9 +3871,12 @@ class Cetak_raport extends CI_Controller
                         $data_nilai['c'] = $a2['catatan'];
                     } else if ($a2['jenis'] == "p") {
                         $data_nilai['p'] = $a2['nilai'];
+                    } else if ($a2['jenis'] == "b") {
+                        $data_nilai['b'] = $a2['nilai'];
                     } else if ($a2['jenis'] == "h") {
                         $data_nilai['h'][] = $a2['nilai'];
                     }
+                    $data_nilai['kkm'] = $a2['kkm'] ?? $data_nilai['kkm'];
                 }
             }
             $array1[] = $data_nilai;

@@ -452,20 +452,23 @@ function catatan_naik_kelas($id_siswa, $tasm)
 	return $q_catatan;
 }
 
-function get_nilai_utama($table, $id_siswa, $tasm, $mid = false)
+function get_nilai_utama($table, $id_siswa, $tasm, $mid = false, $id_kelas = null)
 {
 	$CI2 = &get_instance();
 	$query = $mid ? "AND d.mid_final=1" : '';
+	$class_filter = is_numeric($id_kelas) ? "AND b.id_kelas = " . (int)$id_kelas : '';
 	$ambil_np = $CI2->db->query("SELECT 
-                                    c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
+                                    c.id idmapel, c.kkm as kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, if(a.jenis='h',CONCAT(a.nilai,'//',d.nama_kd),a.nilai) nilai
                                     FROM $table a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     INNER JOIN t_mapel_kd d ON a.id_mapel_kd = d.id
                                     WHERE a.id_siswa = $id_siswa
 									$query
+									$class_filter
                                     AND a.tasm = '" . $tasm . "'
-                                    AND a.nilai != 0")->result_array();
+                                    AND a.nilai != 0
+                                    AND c.kkm != 4")->result_array();
 	// echo json_encode($ambil_np);
 	return $ambil_np;
 }
@@ -521,24 +524,27 @@ function get_ICB_PSS_LA($id_siswa, $tasm, $periode, $table)
 	return $nilai;
 }
 
-function get_nilai_sub($table, $id_siswa, $tasm)
+function get_nilai_sub($table, $id_siswa, $tasm, $id_kelas = null)
 {
 	$CI2 = &get_instance();
+	$class_filter = is_numeric($id_kelas) ? "AND b.id_kelas = " . (int)$id_kelas : '';
 	$ambil_np_submp = $CI2->db->query("SELECT 
                                     b.id_mapel, c.kd_singkat
                                     FROM $table a
                                     INNER JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
                                     INNER JOIN m_mapel c ON b.id_mapel = c.id
                                     WHERE a.id_siswa = $id_siswa AND a.tasm = '" . $tasm . "'
+									$class_filter
+									AND c.kkm != 4 AND a.nilai != 0
                                     GROUP BY b.id_mapel")->result_array();
 	return $ambil_np_submp;
 }
 
-function get_nilai_uts($table, $id_siswa, $tasm, $mid = false, $ledger = false)
+function get_nilai_uts($table, $id_siswa, $tasm, $mid = false, $id_kelas = null)
 {
 	$CI2 = &get_instance();
-	if ($ledger) {
-		return $CI2->db->query("SELECT
+	$class_filter = is_numeric($id_kelas) ? "AND b.id_kelas = " . (int)$id_kelas : '';
+	$ambil_uts = $CI2->db->query("SELECT
                         c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, a.nilai as nilai
                         FROM $table a
                         LEFT JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
@@ -546,30 +552,8 @@ function get_nilai_uts($table, $id_siswa, $tasm, $mid = false, $ledger = false)
                         WHERE a.jenis IN ('t', 'a', 'p', 'b', 'c')
                         AND a.id_siswa = ?
                         AND a.tasm = ?
+                        $class_filter
                         ", [$id_siswa, $tasm])->result_array();
-	}
-
-	$ambil_uts = $CI2->db->query("SELECT 
-                        c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, a.nilai as nilai
-                        FROM $table a
-                        INNER JOIN m_mapel c ON a.id_mapel_kd = c.id
-                        WHERE 
-                        a.jenis= 't'
-                        AND a.id_siswa = $id_siswa
-                        AND a.tasm = '" . $tasm . "'
-						OR
-                                a.jenis= 'a'
-                                AND a.id_siswa = $id_siswa
-                                AND a.tasm = '" . $tasm . "'
-                                OR
-                                a.jenis= 'c'
-                                AND a.id_siswa = $id_siswa
-                                AND a.tasm = '" . $tasm . "'
-                                OR
-                                a.jenis= 'p'
-                                AND a.id_siswa = $id_siswa
-                                AND a.tasm = '" . $tasm . "'
-                        ")->result_array();
 	return $ambil_uts;
 }
 
@@ -1265,18 +1249,17 @@ function hitung_nilai_keterampilan_sop($components, $id_or_code_or_name, $return
  * @param bool $return_details True untuk menyertakan array rincian audit komponen & rumus
  * @return array ['np' => [id_mapel => nilai, ...], 'nk' => [id_mapel => nilai, ...]]
  */
-function get_live_ledger_scores_siswa($id_siswa, $tasm, $is_pts = false, $tingkat = null, $return_details = false)
+function get_live_ledger_scores_siswa($id_siswa, $tasm, $is_pts = false, $tingkat = null, $return_details = false, $id_kelas = null)
 {
 	$sem = (int)substr($tasm, 4, 1);
 	if ($sem === 0) { $sem = 1; }
 
 	// 1. Ambil data nilai pengetahuan
-	$ambil_np = get_nilai_utama('t_nilai', $id_siswa, $tasm, $is_pts);
-	$ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, $is_pts, true);
+	$ambil_np = get_nilai_utama('t_nilai', $id_siswa, $tasm, $is_pts, $id_kelas);
+	$ambil_uts = get_nilai_uts('t_nilai', $id_siswa, $tasm, $is_pts, $id_kelas);
 
 	$mapel_comp_p = [];
 	foreach ($ambil_np as $row) {
-		if ((int)($row['kkm'] ?? 0) === 4) continue;
 		$mid = (int)$row['idmapel'];
 		if (!$mid) continue;
 		if (!isset($mapel_comp_p[$mid])) {
@@ -1310,12 +1293,11 @@ function get_live_ledger_scores_siswa($id_siswa, $tasm, $is_pts = false, $tingka
 	}
 
 	// 2. Ambil data nilai keterampilan
-	$ambil_nk = get_nilai_utama('t_nilai_ket', $id_siswa, $tasm, $is_pts);
-	$ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, $is_pts, true);
+	$ambil_nk = get_nilai_utama('t_nilai_ket', $id_siswa, $tasm, $is_pts, $id_kelas);
+	$ambil_nkuts = get_nilai_uts('t_nilai_ket', $id_siswa, $tasm, $is_pts, $id_kelas);
 
 	$mapel_comp_k = [];
 	foreach ($ambil_nk as $row) {
-		if ((int)($row['kkm'] ?? 0) === 4) continue;
 		$mid = (int)$row['idmapel'];
 		if (!$mid) continue;
 		if (!isset($mapel_comp_k[$mid])) {
