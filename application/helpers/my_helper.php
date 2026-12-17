@@ -937,7 +937,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		// SOP: Internal Assessment 40%, Thesis 20%, End-of-Year (Mock 3) 40%
 		$bobot_internal = $bobot['ut'] + $bobot['mid'];
 		$skor_internal = ($bobot['ut'] * $val_h) + ($bobot['mid'] * $val_t);
-		if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $val_p > 0)) {
+		if ($bobot['perf'] > 0 && $val_p > 0) {
 			$bobot_internal += $bobot['perf'];
 			$skor_internal += ($bobot['perf'] * $val_p);
 		}
@@ -1031,11 +1031,9 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 		}
 
 		// Performance / Alternative
-		if ($bobot['perf'] > 0) {
-			if ($kategori === 'without_written' || $val_p > 0) {
-				$skor_tertimbang += ($bobot['perf'] * $val_p);
-				$total_bobot += $bobot['perf'];
-			}
+		if ($bobot['perf'] > 0 && $val_p > 0) {
+			$skor_tertimbang += ($bobot['perf'] * $val_p);
+			$total_bobot += $bobot['perf'];
 		}
 
 		// Buzz Assignment: jika ada atau sudah disinkronkan, masukkan bobot Buzz
@@ -1096,7 +1094,7 @@ function hitung_nilai_sop($components, $id_or_code_or_name, $semester = 1, $is_p
 			if ($bobot['final'] > 0) {
 				$terms[] = "({$bobot['final']}% × " . round($val_a, 1) . ")";
 			}
-			if ($bobot['perf'] > 0 && ($kategori === 'without_written' || $is_no_exam_grade || $val_p > 0)) {
+			if ($bobot['perf'] > 0 && $val_p > 0) {
 				$terms[] = "({$bobot['perf']}% × " . round($val_p, 1) . ")";
 			}
 		}
