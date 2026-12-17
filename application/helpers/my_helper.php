@@ -541,7 +541,8 @@ function get_nilai_uts($table, $id_siswa, $tasm, $mid = false, $ledger = false)
 		return $CI2->db->query("SELECT
                         c.id idmapel, c.kkm, c.lang, a.tasm, c.kd_singkat, a.jenis, a.catatan, a.nilai as nilai
                         FROM $table a
-                        INNER JOIN m_mapel c ON a.id_mapel_kd = c.id
+                        LEFT JOIN t_guru_mapel b ON a.id_guru_mapel = b.id
+                        INNER JOIN m_mapel c ON COALESCE(b.id_mapel, a.id_mapel_kd) = c.id
                         WHERE a.jenis IN ('t', 'a', 'p', 'b', 'c')
                         AND a.id_siswa = ?
                         AND a.tasm = ?
